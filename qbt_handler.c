@@ -126,6 +126,7 @@ struct qbt_drvdata {
 	bool						is_wuhb_connected;
 	struct fd_userspace_buf				       scrath_buf;
 	atomic_t					wakelock_acquired;
+	uint32_t				             tp_res_boost;
 
 	DECLARE_KFIFO(fd_events, struct fd_event, MAX_FW_EVENTS);
 	DECLARE_KFIFO(ipc_events, struct ipc_event, MAX_FW_EVENTS);
@@ -1315,6 +1316,8 @@ static int qbt_read_device_tree(struct platform_device *pdev, struct qbt_drvdata
 	qbt_debug("Entry\n");
 	int rc = 0;
 	int gpio;
+	struct device_node *tp_node = NULL;
+	const char *phandle = "qcom,tp-boost";
 
 	drvdata->intr2_gpio = of_get_named_gpio(pdev->dev.of_node, "qcom,intr2-gpio", 0);
 	qbt_info("intr2 gpio=%u\n", drvdata->intr2_gpio);
@@ -1345,6 +1348,18 @@ static int qbt_read_device_tree(struct platform_device *pdev, struct qbt_drvdata
 	qbt_info("is_wuhb_connected=%d\n", drvdata->is_wuhb_connected);
 
 end:
+	tp_node = of_parse_phandle(pdev->dev.of_node, phandle, 0);
+	if (!tp_node) {
+		qbt_err("tp node not found\n");
+		goto end1;
+	}
+
+	if (of_property_read_u32(tp_node, "mmi,resolution_boost", &drvdata->tp_res_boost))
+		drvdata->tp_res_boost = 0;
+
+	qbt_info("tp_res_boost: %d\n", drvdata->tp_res_boost);
+
+end1:
 	qbt_info("Exit rc %d\n", rc);
 	return rc;
 }
