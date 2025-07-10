@@ -221,9 +221,12 @@ static void qbt_touch_report_event(struct input_handle *handle,
 	static bool report_event = true;
 
 	if (type != EV_SYN && type != EV_ABS) {
-		qbt_err("Invalid type\n");
+		qbt_debug("Invalid type\n");
 		return;
 	}
+
+	if ((EV_ABS == type) && ((ABS_MT_POSITION_X == code) || (ABS_MT_POSITION_Y == code)))
+		value /= drvdata->tp_res_boost;
 
 	if (fd_touch->current_slot >= MT_MAX_FINGERS) {
 		qbt_warn("Touch event current slot: %d received out of bound\n",
@@ -295,9 +298,11 @@ static struct input_handler qbt_touch_handler = {
 static bool qbt_touch_filter_aoi_region(struct touch_event *event,
 		struct qbt_touch_config_v3 *config)
 {
+	qbt_debug("event: (%d,%d) against config: (%d,%d) - (%d,%d)", event->X, event->Y,
+			config->left, config->top, config->right, config->bottom);
 	if (event->X < config->left || event->X > config->right || event->Y < config->top ||
 			event->Y > config->bottom) {
-		qbt_info("Exit: False\n");
+		qbt_debug("Exit: False\n");
 		return false;
 	} else {
 		qbt_info("Exit: True\n");
@@ -1377,11 +1382,12 @@ end:
 	tp_node = of_parse_phandle(pdev->dev.of_node, phandle, 0);
 	if (!tp_node) {
 		qbt_err("tp node not found\n");
+		drvdata->tp_res_boost = 1;
 		goto end1;
 	}
 
 	if (of_property_read_u32(tp_node, "mmi,resolution_boost", &drvdata->tp_res_boost))
-		drvdata->tp_res_boost = 0;
+		drvdata->tp_res_boost = 1;
 
 	qbt_info("tp_res_boost: %d\n", drvdata->tp_res_boost);
 
