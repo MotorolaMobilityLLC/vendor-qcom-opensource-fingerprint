@@ -27,6 +27,9 @@
 #define QBT_INTR2_TEST            111
 #define QBT_CONFIGURE_TOUCH_FD_V3 112
 
+// moto: for compatibility of FD_EVENTS_SRC=FRAMEWORK and FD_EVENTS_SRC=QBT
+#define MOT_REPORT_FD_EVENT_DOWN  120
+
 /*
  * enum qbt_finger_events -
  *      enumeration of qbt finger events

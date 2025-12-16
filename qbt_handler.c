@@ -130,6 +130,10 @@ struct qbt_drvdata {
 	DECLARE_KFIFO(ipc_events, struct ipc_event, MAX_FW_EVENTS);
 };
 
+// moto: for compatibility of FP_EVENTS_SRC=FRAMEWORK and FP_EVENTS_SRC=QBT
+static bool g_report_fd_down = false;
+static struct fd_event g_last_finger_event = {0};
+
 static void qbt_fd_report_event(struct qbt_drvdata *drvdata, struct fd_event *event)
 {
 	qbt_debug("Entry\n");
@@ -390,8 +394,19 @@ static void qbt_touch_work_func(struct work_struct *work)
 					qbt_info("INTR2 GPIO not available\n");
 			}
 		}
-		if (config->touch_fd_enable)
-			qbt_fd_report_event(drvdata, &finger_event);
+
+		// moto: for compatibility of FD_EVENTS_SRC=FRAMEWORK and FD_EVENTS_SRC=QBT
+		mutex_lock(&drvdata->mutex);
+		memcpy(&g_last_finger_event, &finger_event, sizeof(struct fd_event));
+		if (QBT_EVENT_FINGER_UP == finger_event.state)
+			g_report_fd_down = false;
+
+		if (config->touch_fd_enable) {
+			if ((QBT_EVENT_FINGER_UP == finger_event.state) || g_report_fd_down)  // moto
+				qbt_fd_report_event(drvdata, &finger_event);
+		}
+
+		mutex_unlock(&drvdata->mutex);  // moto
 	}
 	pm_relax(drvdata->dev);
 	qbt_debug("Exit\n");
@@ -698,6 +713,14 @@ static long qbt_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 
 		break;
 	}
+	// moto: for compatibility of FD_EVENTS_SRC=FRAMEWORK and FD_EVENTS_SRC=QBT
+	case MOT_REPORT_FD_EVENT_DOWN:
+		if (QBT_EVENT_FINGER_UP != g_last_finger_event.state) {
+			g_last_finger_event.state = QBT_EVENT_FINGER_DOWN;
+			qbt_fd_report_event(drvdata, &g_last_finger_event);
+		}
+		g_report_fd_down = true;
+		break;
 	default:
 		qbt_err("invalid cmd %d\n", cmd);
 		rc = -ENOIOCTLCMD;
