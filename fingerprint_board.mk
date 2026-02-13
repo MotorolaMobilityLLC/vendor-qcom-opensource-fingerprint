@@ -7,6 +7,6 @@ endif
 
 ifeq ($(FINGERPRINT_DLKM_ENABLED), true)
 ifeq ($(call is-board-platform-in-list,pineapple sun canoe art), true)
-BOARD_VENDOR_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/qbt_handler.ko
+BOARD_VENDOR_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/qbt_handler.ko $(KERNEL_MODULES_OUT)/qbt_spi_handler.ko
 endif
 endif
