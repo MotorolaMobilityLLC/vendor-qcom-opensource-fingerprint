@@ -135,14 +135,14 @@ struct qbt_drvdata {
 // Function to acquire the wakelock
 static void qbt_acquire_wakelock(struct qbt_drvdata *drvdata, unsigned int timeout_ms)
 {
-	qbt_info("Acquiring wakelock with timeout %u ms\n", timeout_ms);
+	qbt_debug("Acquiring wakelock with timeout %u ms\n", timeout_ms);
 	pm_wakeup_event(drvdata->dev, timeout_ms);
 	atomic_set(&drvdata->wakelock_acquired, 1);
 }
 
 static void qbt_release_wakelock(struct qbt_drvdata *drvdata)
 {
-	qbt_info("Releasing wakelock\n");
+	qbt_debug("Releasing wakelock\n");
 	pm_relax(drvdata->dev);
 	atomic_set(&drvdata->wakelock_acquired, 0);
 }
@@ -305,7 +305,7 @@ static bool qbt_touch_filter_aoi_region(struct touch_event *event,
 		qbt_debug("Exit: False\n");
 		return false;
 	} else {
-		qbt_info("Exit: True\n");
+		qbt_debug("Exit: True\n");
 		return true;
 	}
 }
