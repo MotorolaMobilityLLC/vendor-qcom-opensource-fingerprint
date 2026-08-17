@@ -10,6 +10,7 @@ def define_basic_modules(targets, variants):
 def define_modules(target, variant):
     tv = "{}_{}".format(target, variant)
     rule_base = "{}_qbt_handler".format(tv)
+    spi_rule_base = "{}_qbt_spi_handler".format(tv)
 
     ddk_deps = select({
         "//build/qcom_build_extensions:qtisocrepo_true": ["//soc-repo:all_headers"],
@@ -33,9 +34,22 @@ def define_modules(target, variant):
         visibility = ["//visibility:public"]
     )
 
+    ddk_module(
+        name = spi_rule_base,
+        out = "qbt_spi_handler.ko",
+        deps = ddk_deps,
+        srcs = [
+            "spi_handler/qbt_spi_handler.c",
+            "spi_handler/qbt_spi_handler.h"
+        ],
+        includes = ["include/linux"],
+        kernel_build = base_kernel,
+        visibility = ["//visibility:public"]
+    )
+
     pkg_files(
         name = rule_base + "_dist_files",
-        srcs = [":{}".format(rule_base)],
+        srcs = [":{}".format(rule_base), ":{}".format(spi_rule_base)],
         visibility = ["//visibility:private"],
         strip_prefix = strip_prefix.files_only(),
     )
