@@ -9,7 +9,7 @@ def define_basic_modules(targets, variants):
 
 def define_modules(target, variant):
     tv = "{}_{}".format(target, variant)
-    rule_base = "qfs_{}_spi_handler".format(tv)
+    rule_base = "{}_qbt_spi_handler".format(tv)
 
     ddk_deps = select({
         "//build/qcom_build_extensions:qtisocrepo_true": ["//soc-repo:all_headers"],
