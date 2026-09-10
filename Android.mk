@@ -26,3 +26,5 @@ include $(DLKM_DIR)/Build_external_kernelmodule.mk
 endif
 endif
 endif
+
+include $(call all-makefiles-under,$(LOCAL_PATH))
