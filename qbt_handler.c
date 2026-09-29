@@ -80,6 +80,7 @@ struct touch_event {
 	int								Y;
 	int							       id;
 	bool							  updated;
+	bool							  zero_tap;  // moto
 };
 
 struct finger_detect_touch {
@@ -220,7 +221,7 @@ static void qbt_touch_report_event(struct input_handle *handle,
 	struct touch_event *event = NULL;
 	static bool report_event = true;
 
-	if (type != EV_SYN && type != EV_ABS) {
+	if (type != EV_SYN && type != EV_ABS && (type != EV_KEY || code != BTN_TRIGGER_HAPPY4)) {
 		qbt_debug("Invalid type\n");
 		return;
 	}
@@ -242,23 +243,33 @@ static void qbt_touch_report_event(struct input_handle *handle,
 		fd_touch->current_slot = value;
 		if (!report_event)
 			event->updated = true;
+		event->zero_tap = false;
 		report_event = false;
 		break;
 	case ABS_MT_TRACKING_ID:
 		event->id = value;
+		event->zero_tap = false;
 		report_event = false;
 		break;
 	case ABS_MT_POSITION_X:
 		event->X = abs(value);
+		event->zero_tap = false;
 		report_event = false;
 		break;
 	case ABS_MT_POSITION_Y:
 		event->Y = abs(value);
+		event->zero_tap = false;
 		report_event = false;
 		break;
 	case SYN_REPORT:
 		event->updated = true;
 		report_event = true;
+		break;
+	case BTN_TRIGGER_HAPPY4:  // moto: FoD event (i.e. zero-tap case)
+		report_event = false;
+		if (value == 0)  // optional: ignore FoD events with value=0
+			break;
+		event->zero_tap = true;
 		break;
 	default:
 		break;
@@ -359,6 +370,7 @@ static void qbt_touch_work_func(struct work_struct *work)
 	for (slot = 0; slot < MT_MAX_FINGERS; slot++) {
 		memcpy(&current_event, &fd_touch->current_events[slot], sizeof(current_event));
 		fd_touch->current_events[slot].updated = false;
+		fd_touch->current_events[slot].zero_tap = false;  // moto
 
 		if (!current_event.updated)
 			continue;
@@ -366,29 +378,37 @@ static void qbt_touch_work_func(struct work_struct *work)
 		memcpy(&last_event, &fd_touch->last_events[slot], sizeof(last_event));
 		memcpy(&fd_touch->last_events[slot], &current_event, sizeof(current_event));
 
-		if (current_event.id < 0) {
-			finger_event.state = QBT_EVENT_FINGER_UP;
-		} else if (last_event.id < 0) {
+		// moto: If FoD event is received (i.e. zero-tap case), directly think it as FINGER DOWN
+		if (current_event.zero_tap)
 			finger_event.state = QBT_EVENT_FINGER_DOWN;
-		} else if (last_event.id == current_event.id) {
-			finger_event.state = QBT_EVENT_FINGER_MOVE;
-		} else {
-			qbt_warn("finger up got missed, reporting finger down\n");
-			finger_event.state = QBT_EVENT_FINGER_DOWN;
-		}
+		else {
 
-		if (!qbt_touch_filter_aoi_region(&current_event, config)) {
-			if (qbt_touch_filter_aoi_region(&last_event, config) && last_event.id >= 0)
+			if (current_event.id < 0) {
+				if (last_event.id < 0)
+					continue;
 				finger_event.state = QBT_EVENT_FINGER_UP;
-			else
-				continue;
-		} else if (!qbt_touch_filter_aoi_region(&last_event, config) &&
-				current_event.id >= 0)
-			finger_event.state = QBT_EVENT_FINGER_DOWN;
+			} else if (last_event.id < 0) {
+				finger_event.state = QBT_EVENT_FINGER_DOWN;
+			} else if (last_event.id == current_event.id) {
+				finger_event.state = QBT_EVENT_FINGER_MOVE;
+			} else {
+				qbt_warn("finger up got missed, reporting finger down\n");
+				finger_event.state = QBT_EVENT_FINGER_DOWN;
+			}
 
-		if (finger_event.state == QBT_EVENT_FINGER_MOVE &&
-		    !qbt_touch_filter_by_radius(drvdata, &current_event, &last_event, slot)) {
-			continue;
+			if (!qbt_touch_filter_aoi_region(&current_event, config)) {
+				if (qbt_touch_filter_aoi_region(&last_event, config) && last_event.id >= 0)
+					finger_event.state = QBT_EVENT_FINGER_UP;
+				else
+					continue;
+			} else if (!qbt_touch_filter_aoi_region(&last_event, config) &&
+					current_event.id >= 0)
+				finger_event.state = QBT_EVENT_FINGER_DOWN;
+
+			if (finger_event.state == QBT_EVENT_FINGER_MOVE &&
+			    !qbt_touch_filter_by_radius(drvdata, &current_event, &last_event, slot)) {
+				continue;
+			}
 		}
 
 		finger_event.timestamp = ktime_to_timespec64(ktime_get());
